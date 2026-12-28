@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import styles from "./WikiSidebar.module.css";
 import { parseApiError } from "@/lib/api";
 import type { FolderLink, FolderNode } from "@/lib/types";
+import { matchesSyllabus, SYLLABUS_CHANGE_EVENT, SYLLABUS_SESSION_KEY } from "@/components/SyllabusSelector";
 import {
   loadWikiPanelOpen,
   setWikiPanelOpen,
@@ -35,6 +36,15 @@ function linkHref(link: FolderLink): string {
   return "#";
 }
 
+function filterFolderTree(nodes: FolderNode[], syllabus: string): FolderNode[] {
+  return nodes.flatMap((node) => {
+    const children = filterFolderTree(node.children || [], syllabus);
+    const links = (node.links || []).filter((link) => matchesSyllabus(syllabus, [link.title]));
+    if (!matchesSyllabus(syllabus, [node.name]) && !children.length && !links.length) return [];
+    return [{ ...node, children, links }];
+  });
+}
+
 function FolderTree({
   nodes,
   expanded,
@@ -43,6 +53,7 @@ function FolderTree({
   onNewSubfolder,
   pathname,
   search,
+  syllabus,
 }: {
   nodes: FolderNode[];
   expanded: Set<string>;
@@ -51,10 +62,11 @@ function FolderTree({
   onNewSubfolder: (folderId: string) => void;
   pathname: string;
   search: string;
+  syllabus: string;
 }) {
   return (
     <ul className={styles.tree} role="tree">
-      {nodes.map((node) => {
+      {filterFolderTree(nodes, syllabus).map((node) => {
         const children = node.children || [];
         const links = [...(node.links || [])].sort((left, right) =>
           (left.title || "Untitled").localeCompare(right.title || "Untitled", undefined, {
@@ -126,6 +138,7 @@ function FolderTree({
                     onNewSubfolder={onNewSubfolder}
                     pathname={pathname}
                     search={search}
+                    syllabus={syllabus}
                   />
                 )}
               </div>
@@ -153,6 +166,14 @@ export default function WikiSidebar() {
   const [pendingFolderParentId, setPendingFolderParentId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [panelOpen, setPanelOpen] = useState(true);
+  const [syllabus, setSyllabus] = useState("Physics");
+
+  useEffect(() => {
+    const read = () => setSyllabus(sessionStorage.getItem(SYLLABUS_SESSION_KEY) || "Physics");
+    read();
+    window.addEventListener(SYLLABUS_CHANGE_EVENT, read);
+    return () => window.removeEventListener(SYLLABUS_CHANGE_EVENT, read);
+  }, []);
 
   useEffect(() => {
     setPanelOpen(loadWikiPanelOpen());
@@ -334,8 +355,8 @@ export default function WikiSidebar() {
           </button>
         </div>
         <div className={styles.body}>
-          {tree.length === 0 ? (
-            <p className={styles.empty}>No folders yet. Click + to create one.</p>
+          {filterFolderTree(tree, syllabus).length === 0 ? (
+            <p className={styles.empty}>No {syllabus} folders or files found.</p>
           ) : (
             <FolderTree
               nodes={tree}
@@ -345,6 +366,7 @@ export default function WikiSidebar() {
               onNewSubfolder={openFolderModal}
               pathname={pathname}
               search={search}
+              syllabus={syllabus}
             />
           )}
           {err ? <p className={styles.err}>{err}</p> : null}
