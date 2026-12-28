@@ -5,6 +5,18 @@ import styles from "./SyllabusSelector.module.css";
 
 const STORAGE_KEY = "openwiki-syllabuses-v1";
 const DEFAULTS = ["Physics", "AI"];
+export const SYLLABUS_CHANGE_EVENT = "openwiki-syllabus-change";
+export const SYLLABUS_SESSION_KEY = "openwiki-syllabus:current";
+
+export function matchesSyllabus(syllabus: string, values: Array<string | undefined | null>) {
+  const haystack = values.filter(Boolean).join(" ").toLocaleLowerCase();
+  const terms = syllabus.trim().toLocaleLowerCase() === "ai"
+    ? ["ai", "artificial intelligence", "machine learning", "deep learning", "neural network", "llm"]
+    : syllabus.trim().toLocaleLowerCase() === "physics"
+      ? ["physics", "mechanics", "thermodynamics", "electromagnetism", "optics", "quantum", "wave", "motion", "force", "energy"]
+      : [syllabus.trim().toLocaleLowerCase()];
+  return terms.some((term) => term && haystack.includes(term));
+}
 
 function readOptions(): string[] {
   try {
@@ -27,12 +39,15 @@ export default function SyllabusSelector() {
     setWebsite(currentWebsite);
     setOptions(currentOptions);
     const stored = currentWebsite ? sessionStorage.getItem(`openwiki-syllabus:${currentWebsite}`) : null;
-    setSelected(stored && currentOptions.includes(stored) ? stored : "Physics");
+    const current = stored && currentOptions.includes(stored) ? stored : "Physics";
+    setSelected(current);
+    sessionStorage.setItem(SYLLABUS_SESSION_KEY, current);
   }, []);
 
   function choose(value: string) {
     setSelected(value);
     if (website) sessionStorage.setItem(`openwiki-syllabus:${website}`, value);
+    sessionStorage.setItem(SYLLABUS_SESSION_KEY, value);
     window.dispatchEvent(new CustomEvent("openwiki-syllabus-change", { detail: { syllabus: value, website } }));
   }
 

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { WikiListItem } from "@/lib/types";
+import { matchesSyllabus, SYLLABUS_CHANGE_EVENT, SYLLABUS_SESSION_KEY } from "@/components/SyllabusSelector";
 
 function pageTypeLabel(pageType?: string, videoId?: string) {
   if (pageType === "post_notes") return "Post notes";
@@ -23,6 +24,14 @@ function WikiIndexInner() {
   const [backend, setBackend] = useState("");
   const [err, setErr] = useState("");
   const [activeTag, setActiveTag] = useState("");
+  const [syllabus, setSyllabus] = useState("Physics");
+
+  useEffect(() => {
+    const read = () => setSyllabus(sessionStorage.getItem(SYLLABUS_SESSION_KEY) || "Physics");
+    read();
+    window.addEventListener(SYLLABUS_CHANGE_EVENT, read);
+    return () => window.removeEventListener(SYLLABUS_CHANGE_EVENT, read);
+  }, []);
 
   useEffect(() => {
     setQuery(q);
@@ -45,6 +54,8 @@ function WikiIndexInner() {
       })
       .catch((e) => setErr(String(e)));
   }, [q, tag]);
+
+  const visibleResults = results.filter((page) => matchesSyllabus(syllabus, [page.title, page.summary, ...(page.tags || [])]));
 
   return (
     <div className="wrap">
@@ -87,7 +98,7 @@ function WikiIndexInner() {
       <>
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", margin: "1.5rem 0 0.5rem", flexWrap: "wrap" }}>
             <h2 style={{ margin: 0, fontSize: "1rem", fontWeight: 650 }}>
-              {activeTag ? `Pages tagged “${activeTag}”` : q ? "Search results" : "All wiki pages — alphabetical index"}
+              {activeTag ? `Pages tagged “${activeTag}” · ${syllabus}` : q ? `${syllabus} search results` : `${syllabus} wiki pages`}
             </h2>
             {activeTag ? (
               <Link href={q ? `/wiki?q=${encodeURIComponent(q)}` : "/wiki"} className="muted" style={{ fontSize: "0.85rem" }}>
@@ -95,8 +106,8 @@ function WikiIndexInner() {
               </Link>
             ) : null}
           </div>
-          {!results.length ? <p className="muted">No wiki pages found.</p> : null}
-          {results.map((r, index) => (
+          {!visibleResults.length ? <p className="muted">No {syllabus} pages found. Add “{syllabus}” to a page title or tag to include it in this syllabus.</p> : null}
+          {visibleResults.map((r, index) => (
             <div key={r.id} className="card" style={{ display: "grid", gridTemplateColumns: "2.5rem minmax(0, 1fr)", gap: "0.75rem" }}>
               <strong className="muted" aria-hidden="true">{index + 1}.</strong>
               <div>
