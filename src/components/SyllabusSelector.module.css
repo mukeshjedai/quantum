@@ -1,0 +1,26 @@
+.selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  color: #37352f;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.selector select,
+.selector button {
+  width: auto;
+  margin: 0;
+  border: 1px solid #deddda;
+  border-radius: 6px;
+  background: #fff;
+  color: #37352f;
+  padding: 0.35rem 0.45rem;
+  font: inherit;
+}
+
+.selector button {
+  cursor: pointer;
+  font-weight: 700;
+}

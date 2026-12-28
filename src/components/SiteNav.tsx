@@ -5,19 +5,21 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import styles from "./SiteNav.module.css";
 import WikiSearch from "./WikiSearch";
+import SyllabusSelector from "./SyllabusSelector";
 import { useAuth } from "@/lib/use-auth";
 import {
   loadWikiPanelOpen,
   setWikiPanelOpen,
   WIKI_PANEL_EVENT,
 } from "@/lib/wikiSidebarState";
-const links = [
+export const navigationLinks = [
   { href: "/translator", label: "Translator" },
   { href: "/insights", label: "Insights" },
   { href: "/flashcards", label: "Flashcards" },
   { href: "/exams", label: "Exams", match: (p: string) => p === "/exams" || p.startsWith("/exams/") },
   { href: "/reasoning", label: "Reasoning" },
   { href: "/boards", label: "Boards", match: (p: string) => p === "/boards" || p.startsWith("/boards/") },
+  { href: "https://tasks.google.com/", label: "Google Tasks", external: true },
   {
     href: "/wiki",
     label: "Wiki",
@@ -34,6 +36,11 @@ const links = [
     label: "HTML workspace",
     match: (p: string) =>
       p.startsWith("/wiki/html-workspace") || p.startsWith("/wiki/upload-html"),
+  },
+  {
+    href: "/desktop",
+    label: "Desktop",
+    match: (p: string) => p === "/desktop" || p.startsWith("/desktop/"),
   },
 ];
 
@@ -72,10 +79,12 @@ export default function SiteNav() {
       </Link>
       {!onLogin ? (
         <nav className={styles.links} aria-label="Main navigation">
-          {links.map((link) => (
+          {navigationLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
+              target={link.external ? "_blank" : undefined}
+              rel={link.external ? "noopener noreferrer" : undefined}
               className={
                 isActive(pathname, link.href, link.match) ? styles.active : undefined
               }
@@ -86,6 +95,7 @@ export default function SiteNav() {
         </nav>
       ) : null}
       <div className={styles.right}>
+        {!onLogin ? <SyllabusSelector /> : null}
         {onWiki ? (
           <div className={styles.wikiTools}>
             <Link className={styles.graphLink} href="/wiki/graph" title="Open wiki knowledge graph">
