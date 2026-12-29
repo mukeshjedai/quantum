@@ -9,13 +9,16 @@ export const SYLLABUS_CHANGE_EVENT = "openwiki-syllabus-change";
 export const SYLLABUS_SESSION_KEY = "openwiki-syllabus:current";
 
 export function matchesSyllabus(syllabus: string, values: Array<string | undefined | null>) {
-  const haystack = values.filter(Boolean).join(" ").toLocaleLowerCase();
+  const haystack = values.filter(Boolean).join(" ").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const terms = syllabus.trim().toLocaleLowerCase() === "ai"
     ? ["ai", "artificial intelligence", "machine learning", "deep learning", "neural network", "llm"]
     : syllabus.trim().toLocaleLowerCase() === "physics"
       ? ["physics", "mechanics", "thermodynamics", "electromagnetism", "optics", "quantum", "wave", "motion", "force", "energy"]
       : [syllabus.trim().toLocaleLowerCase()];
-  return terms.some((term) => term && haystack.includes(term));
+  return terms.some((term) => {
+    const normalized = term.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    return normalized && ` ${haystack} `.includes(` ${normalized} `);
+  });
 }
 
 function readOptions(): string[] {
