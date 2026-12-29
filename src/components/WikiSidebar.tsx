@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import styles from "./WikiSidebar.module.css";
 import { parseApiError } from "@/lib/api";
 import type { FolderLink, FolderNode } from "@/lib/types";
-import { matchesSyllabus, SYLLABUS_CHANGE_EVENT, SYLLABUS_SESSION_KEY } from "@/components/SyllabusSelector";
+import { SYLLABUS_CHANGE_EVENT, SYLLABUS_SESSION_KEY } from "@/components/SyllabusSelector";
 import {
   loadWikiPanelOpen,
   setWikiPanelOpen,
@@ -29,20 +29,11 @@ function saveExpanded(set: Set<string>) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify([...set]));
 }
 
-function linkHref(link: FolderLink): string {
+function linkHref(link: FolderLink, syllabus: string): string {
   const url = (link.url || "").trim();
   if (url) return url;
-  if (link.wiki_page_id) return `/wiki/${link.wiki_page_id}`;
+  if (link.wiki_page_id) return `/wiki/${link.wiki_page_id}?syllabus=${encodeURIComponent(syllabus)}`;
   return "#";
-}
-
-function filterFolderTree(nodes: FolderNode[], syllabus: string): FolderNode[] {
-  return nodes.flatMap((node) => {
-    const children = filterFolderTree(node.children || [], syllabus);
-    const links = (node.links || []).filter((link) => matchesSyllabus(syllabus, [link.title]));
-    if (!matchesSyllabus(syllabus, [node.name]) && !children.length && !links.length) return [];
-    return [{ ...node, children, links }];
-  });
 }
 
 function FolderTree({
@@ -66,7 +57,7 @@ function FolderTree({
 }) {
   return (
     <ul className={styles.tree} role="tree">
-      {filterFolderTree(nodes, syllabus).map((node) => {
+      {nodes.map((node) => {
         const children = node.children || [];
         const links = [...(node.links || [])].sort((left, right) =>
           (left.title || "Untitled").localeCompare(right.title || "Untitled", undefined, {
@@ -111,7 +102,7 @@ function FolderTree({
             {isOpen && (
               <div className={styles.folderBody}>
                 {links.map((link) => {
-                  const href = linkHref(link);
+                  const href = linkHref(link, syllabus);
                   const editMatch = search.match(/[?&]edit=([^&]+)/);
                   const active =
                     (href.startsWith("/wiki/") && pathname === href) ||
@@ -199,7 +190,8 @@ export default function WikiSidebar() {
   const refreshTree = useCallback(async () => {
     setErr("");
     try {
-      const res = await fetch("/api/wiki/folders/tree");
+      const currentSyllabus = sessionStorage.getItem(SYLLABUS_SESSION_KEY) || "Physics";
+      const res = await fetch(`/api/wiki/folders/tree?syllabus=${encodeURIComponent(currentSyllabus)}`);
       if (!res.ok) throw new Error(parseApiError(await res.text()));
       const data = await res.json();
       setTree(data.tree || []);
@@ -209,6 +201,11 @@ export default function WikiSidebar() {
       setTree([]);
     }
   }, []);
+
+  useEffect(() => {
+    window.addEventListener(SYLLABUS_CHANGE_EVENT, refreshTree);
+    return () => window.removeEventListener(SYLLABUS_CHANGE_EVENT, refreshTree);
+  }, [refreshTree]);
 
   useEffect(() => {
     const exp = loadExpanded();
@@ -355,7 +352,7 @@ export default function WikiSidebar() {
           </button>
         </div>
         <div className={styles.body}>
-          {filterFolderTree(tree, syllabus).length === 0 ? (
+          {tree.length === 0 ? (
             <p className={styles.empty}>No {syllabus} folders or files found.</p>
           ) : (
             <FolderTree

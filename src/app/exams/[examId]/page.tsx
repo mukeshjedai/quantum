@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { parseApiError } from "@/lib/api";
 import { useAuth } from "@/lib/use-auth";
 import styles from "./ExamAttempt.module.css";
@@ -14,6 +14,8 @@ type Exam = { id: string; title: string; flashcard_deck_id?: string; question_co
 export default function ExamAttemptPage() {
   const { examId } = useParams<{ examId: string }>();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const syllabus = searchParams.get("syllabus") || "Physics";
   const { user, loading: authLoading } = useAuth();
   const [exam, setExam] = useState<Exam | null>(null);
   const [index, setIndex] = useState(0);
@@ -22,14 +24,15 @@ export default function ExamAttemptPage() {
   const [saved, setSaved] = useState("");
   const [draft, setDraft] = useState("");
   const [studyMode, setStudyMode] = useState(true);
+  const [appendFile, setAppendFile] = useState<File | null>(null);
 
   const load = useCallback(async () => {
     if (authLoading || !user?.email) return;
-    const response = await fetch(`/api/exams/${examId}?user_email=${encodeURIComponent(user.email)}`);
+    const response = await fetch(`/api/exams/${examId}?user_email=${encodeURIComponent(user.email)}&syllabus=${encodeURIComponent(syllabus)}`);
     if (!response.ok) throw new Error(parseApiError(await response.text()));
     const data = await response.json();
     setExam(data.exam); setIndex(Math.min(data.exam.status?.current_index || 0, Math.max(0, data.exam.question_count - 1)));
-  }, [authLoading, examId, user?.email]);
+  }, [authLoading, examId, syllabus, user?.email]);
   useEffect(() => { void load().catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load exam.")); }, [load]);
 
   const submitAnswer = async (answer: string) => {

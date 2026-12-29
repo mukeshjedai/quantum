@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { parseApiError } from "@/lib/api";
 import { useAuth } from "@/lib/use-auth";
-import { matchesSyllabus, SYLLABUS_CHANGE_EVENT, SYLLABUS_SESSION_KEY } from "@/components/SyllabusSelector";
+import { SYLLABUS_CHANGE_EVENT, SYLLABUS_SESSION_KEY } from "@/components/SyllabusSelector";
 import styles from "./Exams.module.css";
 
 type ExamSummary = {
@@ -29,15 +29,23 @@ export default function ExamsPage() {
     return () => window.removeEventListener(SYLLABUS_CHANGE_EVENT, read);
   }, []);
 
-  const visibleExams = exams.filter((exam) => matchesSyllabus(syllabus, [exam.title]));
+  const visibleExams = exams;
 
   const load = useCallback(async () => {
-    const query = user?.email ? `?user_email=${encodeURIComponent(user.email)}` : "";
-    const response = await fetch(`/api/exams${query}`);
+    const currentSyllabus = sessionStorage.getItem(SYLLABUS_SESSION_KEY) || "Physics";
+    const query = new URLSearchParams({ syllabus: currentSyllabus });
+    if (user?.email) query.set("user_email", user.email);
+    const response = await fetch(`/api/exams?${query}`);
     if (!response.ok) throw new Error(parseApiError(await response.text()));
     const data = await response.json();
     setExams(Array.isArray(data.exams) ? data.exams : []);
   }, [user?.email]);
+
+  useEffect(() => {
+    const refresh = () => { void load(); };
+    window.addEventListener(SYLLABUS_CHANGE_EVENT, refresh);
+    return () => window.removeEventListener(SYLLABUS_CHANGE_EVENT, refresh);
+  }, [load]);
 
   useEffect(() => { void load().catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load exams.")); }, [load]);
 
@@ -85,7 +93,7 @@ export default function ExamsPage() {
     </form>
     {visibleExams.length ? <section className={styles.grid} aria-label={`Available ${syllabus} exams`}>{visibleExams.map((exam) => {
       const progress = exam.question_count ? Math.round((exam.answered_count / exam.question_count) * 100) : 0;
-      return <Link className={styles.exam} href={`/exams/${exam.id}`} key={exam.id}>
+      return <Link className={styles.exam} href={`/exams/${exam.id}?syllabus=${encodeURIComponent(syllabus)}`} key={exam.id}>
         <h2>{exam.title}</h2><div className={styles.stats}><span>{exam.question_count} questions</span><span>{exam.total_marks ?? exam.question_count} marks</span><span>{exam.answered_count} attempted</span>{exam.answered_count ? <span>{exam.awarded_marks ?? exam.correct_count} marks awarded</span> : null}{exam.completed ? <strong>Completed</strong> : null}</div>
         <div className={styles.progress} aria-label={`${progress}% complete`}><span style={{ width: `${progress}%` }} /></div>
       </Link>;

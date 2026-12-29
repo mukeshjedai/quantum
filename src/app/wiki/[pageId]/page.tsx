@@ -10,6 +10,7 @@ import type { StaticHtmlAnchor } from "@/components/StaticHtmlWikiEmbed";
 import WikiComments from "@/components/WikiComments";
 import WikiPageNotes from "@/components/WikiPageNotes";
 import SingularityTestButton from "@/components/SingularityTestButton";
+import WikiPublication from "@/components/WikiPublication";
 import WikiActiveRecallLink from "@/components/WikiActiveRecallLink";
 import WikiBacklinks, { type WikiBacklink } from "@/components/WikiBacklinks";
 import SphinxWikiContent from "@/components/SphinxWikiContent";
@@ -28,13 +29,16 @@ function pageBacklinks(page: WikiPageResponse["page"]): WikiBacklink[] {
 }
 export default async function WikiPageView({
   params,
+  searchParams,
 }: {
   params: Promise<{ pageId: string }>;
+  searchParams: Promise<{ syllabus?: string }>;
 }) {
   const { pageId } = await params;
+  const { syllabus } = await searchParams;
   let data: WikiPageResponse;
   try {
-    data = await serverFetch<WikiPageResponse>(`/api/wiki/pages/${pageId}`);
+    data = await serverFetch<WikiPageResponse>(`/api/wiki/pages/${pageId}?syllabus=${encodeURIComponent(syllabus || "Physics")}`);
   } catch {
     notFound();
   }
@@ -47,6 +51,7 @@ export default async function WikiPageView({
   if (pageType === "post_notes") {
     return (
       <div className="wrap">
+        <WikiPublication pageId={page.id} localFirst={backend === "local-first"} />
         <WikiPageNotes pageId={page.id} />
         <WikiActiveRecallLink pageId={page.id} />
         <SingularityTestButton title={String(page.title ?? "Untitled")} content={String(page.body_raw ?? data.body_markdown ?? "")} />
@@ -74,6 +79,7 @@ export default async function WikiPageView({
     const isSphinx = String(page.content_format || "").startsWith("sphinx");
     return (
       <div className="wrap">
+        <WikiPublication pageId={page.id} localFirst={backend === "local-first"} />
         <WikiPageNotes pageId={page.id} />
         <WikiActiveRecallLink pageId={page.id} />
         <SingularityTestButton title={String(page.title ?? "Untitled")} content={String(data.body_markdown ?? page.body_raw ?? "")} />
@@ -102,6 +108,7 @@ export default async function WikiPageView({
   if (pageType === "html") {
     return (
       <div className="wrap">
+        <WikiPublication pageId={page.id} localFirst={backend === "local-first"} />
         <WikiPageNotes pageId={page.id} />
         <WikiActiveRecallLink pageId={page.id} />
         <SingularityTestButton title={String(page.title ?? "Untitled")} content={String(data.body_html ?? "")} />
@@ -124,6 +131,7 @@ export default async function WikiPageView({
   if (pageType === "html_app") {
     return (
       <div className="wrap" style={{ maxWidth: "100%", padding: "1rem" }}>
+        <WikiPublication pageId={page.id} localFirst={backend === "local-first"} />
         <WikiPageNotes pageId={page.id} />
         <WikiActiveRecallLink pageId={page.id} />
         <SingularityTestButton title={String(page.title ?? "Untitled")} content="" />
@@ -147,7 +155,8 @@ export default async function WikiPageView({
 
   return (
     <div className="wrap">
-      <WikiPageNotes pageId={page.id} />
+      <WikiPublication pageId={page.id} localFirst={backend === "local-first"} />
+        <WikiPageNotes pageId={page.id} />
         <WikiActiveRecallLink pageId={page.id} />
       <SingularityTestButton title={String(page.title ?? "Untitled")} content={String(data.transcript || page.transcript || data.transcript_html || "")} />
       <WikiBacklinks pageId={page.id} initialBacklinks={backlinks} canCreate />

@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { WikiListItem } from "@/lib/types";
-import { matchesSyllabus, SYLLABUS_CHANGE_EVENT, SYLLABUS_SESSION_KEY } from "@/components/SyllabusSelector";
+import { SYLLABUS_CHANGE_EVENT, SYLLABUS_SESSION_KEY } from "@/components/SyllabusSelector";
 
 function pageTypeLabel(pageType?: string, videoId?: string) {
   if (pageType === "post_notes") return "Post notes";
@@ -41,6 +41,7 @@ function WikiIndexInner() {
     const params = new URLSearchParams({ limit: "200" });
     if (q.trim()) params.set("q", q.trim());
     if (tag.trim()) params.set("tag", tag.trim());
+    params.set("syllabus", syllabus);
     fetch(`/api/wiki/list?${params}`)
       .then((r) => r.json())
       .then((data) => {
@@ -53,9 +54,9 @@ function WikiIndexInner() {
         setErr(data.warning || "");
       })
       .catch((e) => setErr(String(e)));
-  }, [q, tag]);
+  }, [q, tag, syllabus]);
 
-  const visibleResults = results.filter((page) => matchesSyllabus(syllabus, [page.title, page.summary, ...(page.tags || [])]));
+  const visibleResults = results;
 
   return (
     <div className="wrap">
@@ -113,7 +114,7 @@ function WikiIndexInner() {
               <div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem" }}>
                 <strong>
-                  <Link href={`/wiki/${r.id}`}>{r.title}</Link>
+                  <Link href={`/wiki/${r.id}?syllabus=${encodeURIComponent(syllabus)}`}>{r.title}</Link>
                 </strong>
                 <span className="muted">{r.created_at}</span>
               </div>
