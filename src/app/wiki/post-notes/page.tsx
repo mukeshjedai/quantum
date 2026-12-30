@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import WikiFolderSelect from "@/components/WikiFolderSelect";
 import { parseApiError } from "@/lib/api";
+import { SYLLABUS_SESSION_KEY } from "@/components/SyllabusSelector";
 
 function PostNotesEditorInner() {
   const searchParams = useSearchParams();
@@ -16,7 +17,8 @@ function PostNotesEditorInner() {
 
   useEffect(() => {
     if (!editId) return;
-    fetch(`/api/wiki/pages/${editId}`)
+    const syllabus = sessionStorage.getItem(SYLLABUS_SESSION_KEY) || "Physics";
+    fetch(`/api/wiki/pages/${editId}?syllabus=${encodeURIComponent(syllabus)}`)
       .then((r) => r.json())
       .then((data) => {
         setTitle(data.page?.title || "");
@@ -39,6 +41,7 @@ function PostNotesEditorInner() {
           body,
           page_id: editId,
           folder_id: folderEl?.value || null,
+          syllabus: sessionStorage.getItem(SYLLABUS_SESSION_KEY) || "Physics",
         }),
       });
       if (!res.ok) throw new Error(parseApiError(await res.text()));

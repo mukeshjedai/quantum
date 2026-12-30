@@ -8,6 +8,7 @@ import WikiFolderSelect from "@/components/WikiFolderSelect";
 import SphinxWikiContent from "@/components/SphinxWikiContent";
 import { parseApiError } from "@/lib/api";
 import type { WikiAttachment } from "@/lib/types";
+import { SYLLABUS_SESSION_KEY } from "@/components/SyllabusSelector";
 
 function PasteNotesEditorInner() {
   const searchParams = useSearchParams();
@@ -24,7 +25,8 @@ function PasteNotesEditorInner() {
 
   useEffect(() => {
     if (!editId) return;
-    fetch(`/api/wiki/pages/${editId}`)
+    const syllabus = sessionStorage.getItem(SYLLABUS_SESSION_KEY) || "Physics";
+    fetch(`/api/wiki/pages/${editId}?syllabus=${encodeURIComponent(syllabus)}`)
       .then((r) => r.json())
       .then((data) => {
         setTitle(data.page?.title || "");
@@ -78,6 +80,7 @@ function PasteNotesEditorInner() {
           content_format: contentFormat,
           page_id: editId,
           folder_id: folderEl?.value || null,
+          syllabus: sessionStorage.getItem(SYLLABUS_SESSION_KEY) || "Physics",
           attachments,
         }),
       });
