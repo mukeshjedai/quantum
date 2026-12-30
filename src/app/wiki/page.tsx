@@ -38,13 +38,17 @@ function WikiIndexInner() {
   }, [q]);
 
   useEffect(() => {
+    const controller = new AbortController();
     const params = new URLSearchParams({ limit: "200" });
     if (q.trim()) params.set("q", q.trim());
     if (tag.trim()) params.set("tag", tag.trim());
     params.set("syllabus", syllabus);
-    fetch(`/api/wiki/list?${params}`)
+    setResults([]);
+    setErr("");
+    fetch(`/api/wiki/list?${params}`, { signal: controller.signal, cache: "no-store" })
       .then((r) => r.json())
       .then((data) => {
+        if (controller.signal.aborted) return;
         const items = Array.isArray(data.items) ? data.items : [];
         setResults(items.sort((a: WikiListItem, b: WikiListItem) =>
           String(a.title || "").localeCompare(String(b.title || ""), undefined, { sensitivity: "base" })
@@ -53,7 +57,10 @@ function WikiIndexInner() {
         setActiveTag(data.tag || tag.trim());
         setErr(data.warning || "");
       })
-      .catch((e) => setErr(String(e)));
+      .catch((e) => {
+        if (e?.name !== "AbortError") setErr(String(e));
+      });
+    return () => controller.abort();
   }, [q, tag, syllabus]);
 
   const visibleResults = results;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import styles from "./WikiSidebar.module.css";
 import { parseApiError } from "@/lib/api";
@@ -145,6 +145,7 @@ export default function WikiSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [tree, setTree] = useState<FolderNode[]>([]);
+  const treeRequest = useRef<AbortController | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [err, setErr] = useState("");
   const [fileModalOpen, setFileModalOpen] = useState(false);
@@ -188,15 +189,20 @@ export default function WikiSidebar() {
   }, [pathname]);
 
   const refreshTree = useCallback(async () => {
+    treeRequest.current?.abort();
+    const controller = new AbortController();
+    treeRequest.current = controller;
     setErr("");
     try {
       const currentSyllabus = sessionStorage.getItem(SYLLABUS_SESSION_KEY) || "Physics";
-      const res = await fetch(`/api/wiki/folders/tree?syllabus=${encodeURIComponent(currentSyllabus)}`);
+      const res = await fetch(`/api/wiki/folders/tree?syllabus=${encodeURIComponent(currentSyllabus)}`, { signal: controller.signal, cache: "no-store" });
       if (!res.ok) throw new Error(parseApiError(await res.text()));
       const data = await res.json();
+      if (controller.signal.aborted) return;
       setTree(data.tree || []);
       if (data.warning) setErr(data.warning);
     } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
       setErr(e instanceof Error ? e.message : "Could not load folders.");
       setTree([]);
     }
@@ -204,7 +210,10 @@ export default function WikiSidebar() {
 
   useEffect(() => {
     window.addEventListener(SYLLABUS_CHANGE_EVENT, refreshTree);
-    return () => window.removeEventListener(SYLLABUS_CHANGE_EVENT, refreshTree);
+    return () => {
+      window.removeEventListener(SYLLABUS_CHANGE_EVENT, refreshTree);
+      treeRequest.current?.abort();
+    };
   }, [refreshTree]);
 
   useEffect(() => {
